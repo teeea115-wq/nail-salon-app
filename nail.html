@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nailsuay By JuStudio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Quicksand', sans-serif; -webkit-tap-highlight-color: transparent; }
+        .tab-active { border-bottom: 3px solid #f472b6; color: #f472b6; font-weight: 700; }
+        .soft-shadow { box-shadow: 0 4px 15px -3px rgba(244, 114, 182, 0.1), 0 4px 6px -2px rgba(244, 114, 182, 0.05); }
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    </style>
+</head>
+<body class="bg-pink-50 min-h-screen text-gray-700">
+
+    <div class="max-w-md mx-auto min-h-screen flex flex-col">
+        
+        <!-- Header -->
+        <header class="bg-white pt-8 pb-4 px-6 soft-shadow rounded-b-3xl">
+            <h1 class="text-2xl font-bold text-pink-600 text-center">Nailsuay By JuStudio</h1>
+            <p class="text-sm text-pink-300 text-center uppercase tracking-widest font-semibold mt-1">Daily Income Tracker</p>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <nav class="flex justify-around bg-white mt-4 mx-4 rounded-2xl p-1 soft-shadow border border-pink-100">
+            <button id="tab-add" class="flex-1 py-3 text-sm font-medium transition-all duration-300 tab-active" onclick="showTab('add')">
+                Add Record
+            </button>
+            <button id="tab-db" class="flex-1 py-3 text-sm font-medium transition-all duration-300" onclick="showTab('db')">
+                Database
+            </button>
+        </nav>
+
+        <main class="flex-1 p-6">
+            
+            <!-- Tab: Add Record -->
+            <section id="content-add" class="block">
+                <div class="bg-white p-8 rounded-3xl soft-shadow border border-pink-50">
+                    <h2 class="text-lg font-bold text-gray-800 mb-6 flex items-center">
+                        <span class="w-2 h-6 bg-pink-400 rounded-full mr-2"></span>
+                        New Entry
+                    </h2>
+                    <form id="record-form" class="space-y-6">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-400 mb-2 uppercase tracking-wider">Amount (฿)</label>
+                            <input type="number" id="price-input" step="0.01" placeholder="0.00" required
+                                class="w-full text-4xl font-bold text-pink-500 bg-pink-50 border-none rounded-2xl p-6 focus:ring-4 focus:ring-pink-200 outline-none transition-all placeholder-pink-100">
+                        </div>
+                        <button type="submit" 
+                            class="w-full bg-pink-500 hover:bg-pink-600 text-white font-bold py-5 rounded-2xl soft-shadow transition-all active:scale-95 text-lg">
+                            Save Entry
+                        </button>
+                    </form>
+                </div>
+                
+                <!-- Quick Stats -->
+                <div class="mt-8 bg-gradient-to-br from-pink-400 to-rose-400 p-6 rounded-3xl text-white shadow-lg">
+                    <p class="text-xs uppercase tracking-widest font-semibold opacity-80">Today's Total</p>
+                    <h3 id="today-total-display" class="text-4xl font-bold mt-1">฿0.00</h3>
+                </div>
+            </section>
+
+            <!-- Tab: Database -->
+            <section id="content-db" class="hidden">
+                <div class="flex flex-col h-full">
+                    <div class="flex space-x-2 mb-6">
+                        <button onclick="exportToCSV()" class="flex-1 bg-white border border-pink-200 text-pink-500 py-3 rounded-xl font-bold text-sm shadow-sm hover:bg-pink-50 active:scale-95 transition-all">
+                            Export CSV
+                        </button>
+                        <button onclick="clearAllData()" class="flex-1 bg-white border border-rose-200 text-rose-500 py-3 rounded-xl font-bold text-sm shadow-sm hover:bg-rose-50 active:scale-95 transition-all">
+                            Clear All
+                        </button>
+                    </div>
+
+                    <div id="database-list" class="space-y-6 overflow-y-auto pb-20">
+                        <div class="text-center py-20 opacity-30 italic">No records found...</div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed bottom-8 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-6 py-3 rounded-full text-sm font-medium opacity-0 transition-opacity pointer-events-none z-50">
+        Saved!
+    </div>
+
+    <script>
+        let records = JSON.parse(localStorage.getItem('nail_income_records')) || [];
+
+        function showTab(tab) {
+            const addTab = document.getElementById('tab-add');
+            const dbTab = document.getElementById('tab-db');
+            const addContent = document.getElementById('content-add');
+            const dbContent = document.getElementById('content-db');
+
+            if (tab === 'add') {
+                addTab.classList.add('tab-active');
+                dbTab.classList.remove('tab-active');
+                addContent.classList.remove('hidden');
+                dbContent.classList.add('hidden');
+                updateTodayTotal();
+            } else {
+                addTab.classList.remove('tab-active');
+                dbTab.classList.add('tab-active');
+                addContent.classList.add('hidden');
+                dbContent.classList.remove('hidden');
+                renderDatabase();
+            }
+        }
+
+        document.getElementById('record-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const price = parseFloat(document.getElementById('price-input').value);
+            if (isNaN(price)) return;
+
+            const now = new Date();
+            records.push({
+                id: Date.now(),
+                amount: price,
+                date: now.toISOString().split('T')[0],
+                time: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            });
+
+            localStorage.setItem('nail_income_records', JSON.stringify(records));
+            showToast('Record Saved!');
+            document.getElementById('price-input').value = '';
+            updateTodayTotal();
+        });
+
+        function updateTodayTotal() {
+            const today = new Date().toISOString().split('T')[0];
+            const total = records.filter(r => r.date === today).reduce((sum, r) => sum + r.amount, 0);
+            document.getElementById('today-total-display').textContent = `฿${total.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        }
+
+        function renderDatabase() {
+            const listContainer = document.getElementById('database-list');
+            listContainer.innerHTML = '';
+            if (records.length === 0) {
+                listContainer.innerHTML = '<div class="text-center py-20 opacity-30 italic">No records found...</div>';
+                return;
+            }
+
+            const grouped = records.reduce((groups, r) => {
+                if (!groups[r.date]) groups[r.date] = [];
+                groups[r.date].push(r);
+                return groups;
+            }, {});
+
+            Object.keys(grouped).sort((a, b) => new Date(b) - new Date(a)).forEach(date => {
+                const dayRecords = grouped[date];
+                const dayTotal = dayRecords.reduce((sum, r) => sum + r.amount, 0);
+                const formattedDate = new Date(date).toLocaleDateString('th-TH', { weekday: 'short', month: 'short', day: 'numeric' });
+
+                const groupDiv = document.createElement('div');
+                groupDiv.innerHTML = `
+                    <div class="flex justify-between items-center mb-2 px-2">
+                        <h3 class="font-bold text-gray-500 text-sm uppercase tracking-wider">${formattedDate}</h3>
+                        <span class="text-pink-600 font-bold">฿${dayTotal.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    </div>
+                    <div class="bg-white rounded-2xl soft-shadow divide-y divide-pink-50 overflow-hidden">
+                        ${dayRecords.map(r => `
+                            <div class="flex items-center justify-between p-4">
+                                <div>
+                                    <span class="text-[10px] text-gray-400 font-bold block">${r.time}</span>
+                                    <span class="text-lg font-bold text-gray-700">฿${r.amount.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                </div>
+                                <button onclick="deleteRecord(${r.id})" class="text-rose-200 hover:text-rose-500 transition-colors">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                </button>
+                            </div>
+                        `).join('')}
+                    </div>`;
+                listContainer.appendChild(groupDiv);
+            });
+        }
+
+        function deleteRecord(id) {
+            if (confirm('Delete this entry?')) {
+                records = records.filter(r => r.id !== id);
+                localStorage.setItem('nail_income_records', JSON.stringify(records));
+                renderDatabase();
+                showToast('Deleted');
+            }
+        }
+
+        function clearAllData() {
+            if (confirm('Clear all data permanently?')) {
+                records = [];
+                localStorage.removeItem('nail_income_records');
+                renderDatabase();
+                showToast('Data Cleared');
+            }
+        }
+
+        function exportToCSV() {
+            if (records.length === 0) return showToast('No data');
+            const csv = ['Date,Time,Amount(Baht)', ...records.map(r => `${r.date},${r.time},${r.amount}`)].join('\n');
+            const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `income_report_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg; t.style.opacity = '1';
+            setTimeout(() => t.style.opacity = '0', 2000);
+        }
+
+        updateTodayTotal();
+    </script>
+</body>
+</html>
